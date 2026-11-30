@@ -355,7 +355,8 @@ input[readonly] { background: #e9edf0; }
       <div id="cabeceraRecepcion" class="externo-fila"></div>
       <label for="numeroCajaIngreso">N.º de caja (en cualquier orden, dentro del total declarado)</label>
       <input id="numeroCajaIngreso" autocomplete="off" autocorrect="off" type="text" maxlength="100" inputmode="text" placeholder="Ej.: 18 o A-018" oninput="validarCambioCaja()">
-      <div id="estadoCajaIngreso" class="nota"></div>
+      <button type="button" class="secundario" onclick="corregirNumeroCaja()">✏️ CORREGIR N.º DE CAJA</button>
+       <div id="estadoCajaIngreso" class="nota"></div>
       <div id="configRecepcion" class="oculto config-recepcion">
         <h4>⚙️ Gestión del remito</h4>
             <button class="secundario" onclick="mostrarCajasGuardadas()">VER CAJAS GUARDADAS / BORRAR</button>
@@ -2600,7 +2601,7 @@ function restaurarRecepcionLocal(){
   listaMercaderia=new Map((guardado.productos||[]).map(p=>['SKU:'+String(p.sku).toUpperCase(),p]));
   historialIngreso=guardado.historial||[];
   cacheProductosRecepcion=new Map(guardado.cache||[]);
-  document.getElementById('numeroCajaIngreso').value=guardado.numero||'1';
+  document.getElementById('numeroCajaIngreso').value=guardado.numero??'1';
   mostrarRecepcionActiva();renderizarIngreso();actualizarResumenCajas();
 }
 async function iniciarRecepcion(){
@@ -2621,6 +2622,18 @@ async function iniciarRecepcion(){
     mostrarEstadoIngreso('Recepción iniciada. Indicá el número real de caja.');
   }catch(e){recepcionActual=null;alert('No se pudo iniciar: '+e.message);}finally{boton.disabled=false;}
 }
+function corregirNumeroCaja(){
+  if(!recepcionActual||guardandoCaja||procesandoIngreso||operacionCajaPendiente){alert('Esperá a resolver la operación pendiente.');return;}
+  if(revisionCajaActual){alert('No se puede renombrar una revisión ya guardada.');return;}
+  const campo=document.getElementById('numeroCajaIngreso');
+  const entrada=prompt('Número correcto de caja (se conservan los productos):',campo.value);
+  if(entrada===null)return;
+  const numero=entrada.trim();
+  if(!numero||numero.length>100||!cajaEnRango(numero)){alert('Número de caja inválido.');return;}
+  if(resumenRecepcion?.cajas?.some(c=>c.numero===numero)){alert('Esa caja ya está guardada.');return;}
+  numeroCajaBloqueado=numero;campo.value=numero;validarCambioCaja();guardarBorradorCaja();
+  mostrarEstadoIngreso('Número corregido: '+numero+'. Productos conservados.');
+}
 function validarCambioCaja(){
   const numero=document.getElementById('numeroCajaIngreso').value.trim();
   const aviso=document.getElementById('estadoCajaIngreso');
@@ -2628,7 +2641,7 @@ function validarCambioCaja(){
   if(listaMercaderia.size||revisionCajaActual){
     if(numeroCajaBloqueado && numero!==numeroCajaBloqueado){document.getElementById('numeroCajaIngreso').value=numeroCajaBloqueado;aviso.textContent='Guardá la caja antes de cambiar su número.';return;}
     numeroCajaBloqueado=numero;
-    aviso.textContent='CAJA ACTUAL: '+numero+(revisionCajaActual?' (editando revisión '+revisionCajaActual+')':'')+' — No cambies el número con productos cargados; guardá primero.';
+    aviso.textContent='CAJA ACTUAL: '+numero+(revisionCajaActual?' (editando revisión '+revisionCajaActual+')':'')+' — Usá CORREGIR N.º DE CAJA si es necesario.';
   }else{
     numeroCajaBloqueado='';
     const existe=resumenRecepcion?.cajas?.find(c=>c.numero===numero);
@@ -3037,11 +3050,11 @@ async function finalizarCaja(){
     let siguiente=1;const usados=new Set((resumenRecepcion?.cajas||[]).map(c=>c.numero));
     while(usados.has(String(siguiente)))siguiente++;
     const completa=recepcionActual.control==='DEFINIDO' && resumenRecepcion?.cajasContadas>=Number(recepcionActual.declarados);
-    document.getElementById('numeroCajaIngreso').value=completa?'':String(siguiente);
+    document.getElementById('numeroCajaIngreso').value=completa||recepcionActual.control==='DEFINIDO'?'':String(siguiente);
     guardarBorradorCaja();validarCambioCaja();
     mostrarEstadoIngreso('CAJA '+guardada+' GUARDADA CORRECTAMENTE.'+(r.duplicado?' Ya estaba registrada; no se duplicó.':'')+(completa?' TODAS LAS CAJAS ESTÁN CONTABILIZADAS. Presioná FINALIZAR REMITO COMPLETO.':''));
   }catch(e){mostrarEstadoIngreso('No se confirmó el guardado: '+e.message+'. No borres los productos; presioná FINALIZAR CAJA para reintentar.');}
-  finally{guardandoCaja=false;actualizarBotonCajaCompleta();}
+  finally{guardandoCaja=false;actualizarBotonCajaCompleta();const campo=document.getElementById('numeroCajaIngreso');if(!operacionCajaPendiente&&!campo.disabled&&!listaMercaderia.size){campo.focus();campo.select();}}
 }
 async function ajustarControlBultos(){
   if(!recepcionActual||guardandoCaja)return;
