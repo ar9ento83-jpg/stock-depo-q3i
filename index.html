@@ -211,7 +211,7 @@ input[readonly] { background: #e9edf0; }
 .lista-factura-compacta{margin:8px 0;padding:7px 9px;background:#f4f7f9;border-radius:8px;font-size:13px}
 .factura-lineas-resumen{max-height:185px;overflow-y:auto}.factura-linea{padding:3px 0;border-bottom:1px solid #e1e5e8;font-size:12px}
  .tablaVentas{border-collapse:collapse;width:100%;font-size:13px}.tablaVentas th,.tablaVentas td{padding:7px;border:1px solid #d8e0e6;text-align:left}.tablaVentas th{background:#eaf3ed}
-</style>
+ .herramientas-externas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;border-top:1px solid #d8e0e6;padding-top:10px}.herramientas-externas button{font-size:15px;min-height:68px} #pantallaDetalleInforme select,#pantallaVentas select{width:100%;padding:12px;font-size:16px;border:1px solid #cbd5dc;border-radius:10px;background:white;margin:8px 0} #pantallaDetalleInforme label,#pantallaVentas label{display:block;font-weight:bold;margin-top:10px} #pantallaInformesExternos .panel button{text-align:left} </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script></head>
 
 <body>
@@ -490,41 +490,18 @@ input[readonly] { background: #e9edf0; }
 </section>
 
 <section id="pantallaExterno" class="oculto">
-  <button class="secundario" onclick="volverMenu()">← VOLVER AL MENÚ</button>
-  <div class="panel">
-    <h3>🚚 Stock externo</h3>
-    <p class="nota">Seleccioná un depósito para ver sus cajones.</p>
-    <button id="botonConfigExterna" class="secundario oculto" onclick="abrirConfigExterna()">⚙️ CONFIGURACIÓN (ADMIN)</button>
-    <button class="secundario" onclick="abrirInformesExternos()">🖨️ INFORMES</button>
-    <button data-requiere-operador onclick="abrirVentas()">📊 DESCONTAR VENTAS</button><div id="panelVentas" class="oculto panel"><select id="depVentas" style="width:100%;padding:12px"></select><input type="file" id="excelVentas" accept=".xlsx,.xls,.csv"><button onclick="prepararVentas()">REVISAR EXCEL</button><div id="estadoVentas"></div><button id="confirmarVentasBtn" class="oculto" onclick="guardarVentas()">CONFIRMAR DESCUENTO</button></div><div id="listaDepositosExternos">Cargando depósitos...</div>
-
-  </div>
-</section>
-
-<section id="pantallaInformesExternos" class="oculto">
-  <button class="secundario" onclick="volverDesdeInformesExternos()">← VOLVER A STOCK EXTERNO</button>
-  <div class="panel">
-    <h3>🖨️ Informes de Stock Externo</h3>
-    <label>Elegí el depósito activo
+<button class="secundario" onclick="volverMenu()">← VOLVER AL MENÚ</button><div class="panel"><h3>🚚 Stock externo</h3><p class="nota">Seleccioná una camioneta para ver sus cajones.</p><div id="listaDepositosExternos">Cargando depósitos...</div><div class="herramientas-externas"><button data-requiere-operador onclick="abrirVentas()">📊 DESCONTAR VENTAS</button><button class="secundario" onclick="abrirInformesExternos()">📄 INFORMES</button></div><button id="botonConfigExterna" class="secundario oculto" onclick="abrirConfigExterna()">⚙️ CONFIGURACIÓN (ADMIN)</button></div></section>
+<section id="pantallaVentas" class="oculto"><button class="secundario" onclick="volverDesdeVentas()">← VOLVER A STOCK EXTERNO</button><h3>📊 Descontar ventas</h3><div id="panelVentas" class="panel"><label for="depVentas">Camioneta</label><select id="depVentas" style="width:100%;padding:12px"></select><label for="excelVentas">Archivo de ventas</label><input type="file" id="excelVentas" accept=".xlsx,.xls,.csv"><button onclick="prepararVentas()">REVISAR EXCEL</button><div id="estadoVentas"></div><button id="confirmarVentasBtn" class="oculto" onclick="guardarVentas()">CONFIRMAR DESCUENTO</button></div></section>
+<section id="pantallaInformesExternos" class="oculto"><button class="secundario" onclick="volverDesdeInformesExternos()">← VOLVER A STOCK EXTERNO</button><div class="panel"><h3>📄 Informes</h3><p id="estadoMenuInformes" class="nota"></p><button onclick="abrirDetalleInforme(1)">Stock total ›</button><button onclick="abrirDetalleInforme(2)">Stock por cajón ›</button><button onclick="abrirDetalleInforme(3)">Historial de movimientos ›</button><button onclick="abrirDetalleInforme(4)">Historial por artículo ›</button><button onclick="abrirDetalleInforme(5)">Historial de faltantes ›</button></div></section>
+<section id="pantallaDetalleInforme" class="oculto"><button class="secundario" onclick="volverMenuInformes()">← VOLVER A INFORMES</button><div class="panel"><h3 id="tituloDetalleInforme"></h3><label>Elegí el depósito activo
       <select id="depositoInformeExterno" onchange="invalidarHistorialArticulo()" style="width:100%;padding:13px;font-size:16px"></select>
-    </label>
-    <p class="nota">Los informes corresponden únicamente al depósito seleccionado.</p>
-    <button onclick="imprimirStockExternoTotal()">1 · GENERAR PDF STOCK TOTAL</button>
-    <button onclick="imprimirStockExternoPorCaja()">2 · GENERAR PDF STOCK POR CAJA</button>
-    <div style="margin-top:14px;padding:12px;border:1px solid #cbd1d5;border-radius:9px">
-      <label for="filtroMovimientosExternos">Historial de movimientos · Mostrar</label>
+    </label><div id="detalleInforme1" class="oculto"><button onclick="imprimirStockExternoTotal()">📄 GENERAR PDF</button></div><div id="detalleInforme2" class="oculto"><button onclick="imprimirStockExternoPorCaja()">📄 GENERAR PDF POR CAJÓN</button></div><div id="detalleInforme3" class="oculto"><label for="filtroMovimientosExternos">Historial de movimientos · Mostrar</label>
       <select id="filtroMovimientosExternos" style="width:100%;padding:12px;font-size:16px;margin:8px 0">
         <option value="TODOS">TODOS LOS MOVIMIENTOS</option>
         <option value="ENTREGA">SOLO ENTREGAS</option>
         <option value="DEVOLUCION">SOLO DEVOLUCIONES</option>
         <option value="RECUENTO">SOLO RECUENTOS</option>
-      </select>
-      <button onclick="imprimirHistorialExterno()">3 · GENERAR PDF HISTORIAL DE MOVIMIENTOS</button>
-      <p class="nota">Se imprimen primero los movimientos más recientes, según el orden de registro.</p>
-    </div>
-    <button onclick="abrirHistorialArticulo()">4 · HISTORIAL POR ARTÍCULO</button><div id="panelHistorialArticulo" class="oculto"><input id="skuInformeVentas" placeholder="Buscar SKU o descripción" autocomplete="off" oninput="sugerirHistorialArticulo()" onkeydown="if(event.key==='Enter'){event.preventDefault();consultarHistorialArticulo();}"><div id="sugerenciasHistorialArticulo" class="oculto"></div><button onclick="consultarHistorialArticulo()">CONSULTAR HISTORIAL</button><div id="resultadoHistorialArticulo" style="overflow-x:auto" aria-live="polite"></div><button id="botonPdfHistorialArticulo" class="oculto secundario" onclick="pdfHistorialArticulo()">📄 GENERAR PDF</button></div><button onclick="informeVentas('faltantes')">5 · HISTORIAL DE FALTANTES (PDF)</button><p id="estadoInformeExterno" class="nota" aria-live="polite"></p>
-  </div>
-</section>
+      </select><button onclick="imprimirHistorialExterno()">📄 GENERAR PDF</button></div><div id="detalleInforme4" class="oculto"><div id="panelHistorialArticulo" class="oculto"><input id="skuInformeVentas" placeholder="Buscar SKU o descripción" autocomplete="off" oninput="sugerirHistorialArticulo()" onkeydown="if(event.key==='Enter'){event.preventDefault();consultarHistorialArticulo();}"><div id="sugerenciasHistorialArticulo" class="oculto"></div><button onclick="consultarHistorialArticulo()">CONSULTAR HISTORIAL</button><div id="resultadoHistorialArticulo" style="overflow-x:auto" aria-live="polite"></div><button id="botonPdfHistorialArticulo" class="oculto secundario" onclick="pdfHistorialArticulo()">📄 GENERAR PDF</button></div></div><div id="detalleInforme5" class="oculto"><button onclick="informeVentas('faltantes')">📄 GENERAR PDF</button></div><p id="estadoInformeExterno" class="nota" aria-live="polite"></p></div></section>
 
 <section id="pantallaCajones" class="oculto">
   <button class="secundario" onclick="abrirModulo('exterior')">← VOLVER A DEPÓSITOS</button>
@@ -671,6 +648,7 @@ async function abrirInformesExternos(){
   cerrarCamaraBusquedaExterna();
   const selector=document.getElementById('depositoInformeExterno');
   selector.replaceChildren();
+  document.getElementById('estadoMenuInformes').textContent='';
   document.getElementById('estadoInformeExterno').textContent='';
   mostrarPantalla('pantallaInformesExternos');
   try{
@@ -682,9 +660,12 @@ async function abrirInformesExternos(){
     }
     if(depositoExternoActual && depositosExternos.some(d=>d.id===depositoExternoActual))
       selector.value=depositoExternoActual;
-    if(!depositosExternos.length)document.getElementById('estadoInformeExterno').textContent='No hay depósitos activos.';
-  }catch(err){document.getElementById('estadoInformeExterno').textContent='Error al cargar depósitos: '+err.message;}
+    if(!depositosExternos.length)document.getElementById('estadoMenuInformes').textContent='No hay depósitos activos.';
+  }catch(err){document.getElementById('estadoMenuInformes').textContent='Error al cargar depósitos: '+err.message;}
 }
+function volverDesdeVentas(){if(ocupadoVentas)return;mostrarPantalla('pantallaExterno');cargarDepositosExternos();}
+function abrirDetalleInforme(n){invalidarHistorialArticulo();for(let i=1;i<=5;i++)document.getElementById('detalleInforme'+i).classList.toggle('oculto',i!==n);document.getElementById('tituloDetalleInforme').textContent=['','Stock total','Stock por cajón','Historial de movimientos','Historial por artículo','Historial de faltantes'][n];mostrarPantalla('pantallaDetalleInforme');if(n===4)abrirHistorialArticulo();}
+function volverMenuInformes(){invalidarHistorialArticulo();mostrarPantalla('pantallaInformesExternos');}
 function volverDesdeInformesExternos(){mostrarPantalla(origenInformesExternos);}
 function depositoSeleccionadoParaInforme(){
   const id=document.getElementById('depositoInformeExterno').value;
@@ -968,6 +949,8 @@ function mostrarPantalla(id) {
     "pantallaExterno",
     "pantallaCajones",
     "pantallaInformesExternos",
+    "pantallaDetalleInforme",
+    "pantallaVentas",
     "pantallaDetalleCajon",
     "pantallaConfigExterna",
     "pantallaPendiente"
@@ -3750,7 +3733,7 @@ function generarPdfDesdeVentana(w){
  }catch(e){w.document.body.insertAdjacentText('afterbegin','No se pudo generar PDF: '+e.message+' ');}
 }
 let loteVentas=null,ocupadoVentas=false;
-function abrirVentas(){if(!puedeOperarCarro())return;const p=document.getElementById('panelVentas');p.classList.toggle('oculto');const s=document.getElementById('depVentas');s.replaceChildren(...depositosExternos.map(d=>new Option(d.nombre,d.id)));}
+function abrirVentas(){if(!puedeOperarCarro())return;mostrarPantalla('pantallaVentas');const s=document.getElementById('depVentas');s.replaceChildren(...depositosExternos.map(d=>new Option(d.nombre,d.id)));}
 async function prepararVentas(){if(ocupadoVentas)return;const estado=document.getElementById('estadoVentas'),btn=document.getElementById('confirmarVentasBtn');btn.classList.add('oculto');loteVentas=null;ocupadoVentas=true;try{const archivo=document.getElementById('excelVentas').files[0];if(!archivo)throw Error('Seleccioná un Excel');const wb=XLSX.read(await archivo.arrayBuffer(),{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});const items=[];for(let i=0;i<rows.length;i++){const [a,b]=rows[i];if(a==null&&b==null)continue;if(i===0&&/^(sku|c[oó]digo|art[ií]culo)$/i.test(String(a).trim()))continue;const q=typeof b==='number'?b:Number(String(b).trim().replace(',','.'));if(!String(a??'').trim()||!Number.isSafeInteger(q)||q<=0)throw Error('Fila '+(i+1)+' inválida');items.push({sku:String(a).trim(),cantidad:q});}const lote={depositoId:document.getElementById('depVentas').value,items,archivo:archivo.name,operacionId:crypto.randomUUID().replaceAll('-','')};const r=await solicitarExterno('/ventas-externas',{...lote,accion:'vista'});loteVentas={...lote,confirmarDuplicado:r.repetido};estado.innerHTML=tablaVentas(r.resumen,true)+(r.repetido?'<p>ATENCIÓN: contenido ya importado.</p>':'');btn.classList.remove('oculto');}catch(e){estado.textContent=e.message;}finally{ocupadoVentas=false;}}
 function tablaVentas(rows,previa=false){const e=escaparInformeExterno;const stock=rows.every(r=>r.stockActual!==undefined);return '<div style="overflow-x:auto"><table class="tablaVentas"><tr><th>SKU</th>'+(stock?'<th>Stock actual</th>':'')+'<th>Vendido</th><th>'+(previa?'A descontar':'Descontado')+'</th>'+(stock?'<th>Stock resultante</th>':'')+'<th>Faltante</th></tr>'+rows.map(r=>`<tr><td>${e(r.sku)}</td>${stock?`<td>${e(r.stockActual)}</td>`:''}<td>${e(r.vendido)}</td><td>${e(r.descontado)}</td>${stock?`<td>${e(r.stockResultante)}</td>`:''}<td>${e(r.faltante)}</td></tr>`).join('')+'</table></div>';}
 
