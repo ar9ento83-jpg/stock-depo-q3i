@@ -334,7 +334,7 @@ input[readonly] { background: #e9edf0; }
 
     <label for="remitoIngreso">N.º de remito</label>
     <input id="remitoIngreso" type="text"
-      placeholder="Ej.: 0001-00012345"
+      placeholder="Automático o número del proveedor"
       autocomplete="off">
 
     <label for="fechaIngreso">Fecha de ingreso</label>
@@ -994,6 +994,7 @@ function abrirModulo(modulo) {
     actualizarFechaIngreso();
     mostrarPantalla("pantallaIngreso");
     restaurarRecepcionLocal();
+    if(!recepcionActual) prepararNumeroRemito();
     return;
   }
 
@@ -2545,6 +2546,15 @@ function limpiarIngreso() {
 }
 
 
+function prepararNumeroRemito(){
+  const campo=document.getElementById('remitoIngreso');
+  if(!campo.value.trim()){
+    const alfabeto='0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const bytes=crypto.getRandomValues(new Uint32Array(6));
+    campo.value='R-'+Array.from(bytes,n=>alfabeto[n%alfabeto.length]).join('');
+  }
+}
+
 // RECEPCIÓN POR CAJAS. No modifica STOCK ni la hoja INGRESOS antigua.
 const CLAVE_RECEPCION_LOCAL='pos-depo-recepcion-v1';
 function elegirControlBultos(modo){
@@ -2590,6 +2600,7 @@ function restaurarRecepcionLocal(){
 async function iniciarRecepcion(){
   if(!credencialGoogle){alert('Iniciá sesión primero.');return;}
   const proveedor=document.getElementById('proveedorIngreso').value.trim();
+  prepararNumeroRemito();
   const remito=document.getElementById('remitoIngreso').value.trim();
   const declarados=controlBultos==='DEFINIDO'?Number(document.getElementById('bultosDeclarados').value):0;
   if(!proveedor||!remito){alert('Ingresá proveedor y número de remito.');return;}
@@ -2707,7 +2718,8 @@ async function cargarHistorialRemitos(){
     if(!r.remitos.length){lista.textContent='No hay remitos registrados.';return;}
     for(const remito of r.remitos){
       const boton=document.createElement('button');boton.className='secundario';
-      boton.textContent=remito.remito+' · '+remito.proveedor+' · '+remito.estado+' · '+remito.cajas+' cajas';
+      boton.style.whiteSpace='pre-line';
+      boton.textContent=(remito.fecha||'Fecha no registrada')+'\n'+remito.proveedor+' · '+remito.remito+'\n'+remito.estado+' · '+remito.cajas+' cajas';
       boton.onclick=()=>verDetalleHistorial(remito.remitoId);lista.appendChild(boton);
     }
   }catch(e){lista.textContent='Error al cargar el historial: '+e.message}
@@ -3067,6 +3079,7 @@ async function cancelarRemitoCajas(){
     document.getElementById('contenidoRecepcion').classList.add('oculto');
     document.getElementById('inicioRecepcion').classList.remove('oculto');
     document.getElementById('remitoIngreso').value='';
+    prepararNumeroRemito();
     document.getElementById('listaCajasGuardadas').replaceChildren();
     mostrarEstadoIngreso('Remito cancelado. Podés iniciar uno nuevo.');
   }catch(e){alert('No se pudo cancelar: '+e.message);}
@@ -3084,6 +3097,7 @@ async function finalizarRemitoCajas(){
     document.getElementById('contenidoRecepcion').classList.add('oculto');
     document.getElementById('inicioRecepcion').classList.remove('oculto');
     document.getElementById('remitoIngreso').value='';
+    prepararNumeroRemito();
     document.getElementById('listaCajasGuardadas').replaceChildren();
     mostrarEstadoIngreso('Remito finalizado. Podés comenzar otro.');
   }catch(e){alert('No se pudo finalizar: '+e.message);}
