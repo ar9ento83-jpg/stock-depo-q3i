@@ -705,16 +705,27 @@ function tablaStockExterno(productos){
 }
 function agruparStockExterno(datos){
   const mapa=new Map();
-  for(const c of datos.cajones){for(const p of c.productos||[]){const k=String(p.sku||'').trim().toUpperCase();if(!k)continue;const v=mapa.get(k)||{sku:p.sku,cantidad:0,descripcion:p.descripcion||''};v.cantidad+=Number(p.cantidad)||0;if(!v.descripcion)v.descripcion=p.descripcion||'';mapa.set(k,v);}}
-  for(const p of datos.sinCajon){const k=String(p.sku||'').trim().toUpperCase();if(!k)continue;const v=mapa.get(k)||{sku:p.sku,cantidad:0,descripcion:p.descripcion||''};v.cantidad+=Number(p.cantidad)||0;mapa.set(k,v);}
-  return [...mapa.values()].filter(p=>p.cantidad>0).sort((a,b)=>a.sku.localeCompare(b.sku));
+  function sumar(p,ubicacion){
+    const k=String(p.sku||'').trim().toUpperCase(), q=Number(p.cantidad)||0;
+    if(!k||q<=0)return;
+    const v=mapa.get(k)||{sku:p.sku,cantidad:0,descripcion:'',ubicaciones:new Map()};
+    v.cantidad+=q;if(!v.descripcion)v.descripcion=p.descripcion||'';
+    v.ubicaciones.set(ubicacion,(v.ubicaciones.get(ubicacion)||0)+q);mapa.set(k,v);
+  }
+  for(const c of datos.cajones)for(const p of c.productos||[])sumar(p,String(c.numero).padStart(2,'0'));
+  for(const p of datos.sinCajon)sumar(p,'Sin cajón');
+  return [...mapa.values()].sort((a,b)=>a.descripcion.localeCompare(b.descripcion,'es-AR',{sensitivity:'base',numeric:true})||a.sku.localeCompare(b.sku,'es-AR',{numeric:true}));
+}
+function tablaStockTotalConCajones(productos){
+  const e=escaparInformeExterno;
+  return `<table data-stock-total="1" style="table-layout:fixed"><colgroup><col style="width:15%"><col style="width:8%"><col style="width:52%"><col style="width:25%"></colgroup><thead><tr><th>SKU</th><th>Cantidad</th><th>Descripción</th><th>Cajón (unid.)</th></tr></thead><tbody>${productos.map(p=>`<tr><td>${e(p.sku)}</td><td>${e(p.cantidad)}</td><td>${e(p.descripcion)}</td><td>${e([...p.ubicaciones].map(([c,q])=>`${c} (${q})`).join(', '))}</td></tr>`).join('')||'<tr><td colspan="4">Sin mercadería</td></tr>'}</tbody></table>`;
 }
 async function imprimirStockExternoTotal(){
   try{depositoSeleccionadoParaInforme();}catch(err){alert(err.message);return;}
   const ventanaInforme=abrirVentanaInformeExterno();if(!ventanaInforme)return;
   const estado=document.getElementById('estadoInformeExterno');estado.textContent='Preparando stock total...';
   try{const d=await datosInformeExterno(),p=agruparStockExterno(d),u=p.reduce((a,x)=>a+x.cantidad,0);
-    imprimirDocumentoExterno('POS DEPO — Stock total',`<div class="meta"><b>Camioneta:</b> ${escaparInformeExterno(d.deposito.nombre)}<br><b>Artículos:</b> ${p.length} SKU · <b>Unidades:</b> ${u}</div>${tablaStockExterno(p)}`,ventanaInforme);estado.textContent='Informe listo.';
+    imprimirDocumentoExterno('POS DEPO — Stock total',`<div class="meta"><b>Camioneta:</b> ${escaparInformeExterno(d.deposito.nombre)}<br><b>Artículos:</b> ${p.length} SKU · <b>Unidades:</b> ${u}</div>${tablaStockTotalConCajones(p)}`,ventanaInforme);estado.textContent='Informe listo.';
   }catch(err){estado.textContent='Error: '+err.message; if(ventanaInforme&&!ventanaInforme.closed){ventanaInforme.document.body.textContent='No se pudo preparar el informe: '+err.message;}}
 }
 async function imprimirStockExternoPorCaja(){
@@ -3739,12 +3750,23 @@ function imprimirFacturaTicket() {
 }
 
 
-function generarPdfDesdeVentana(w){
- try{const ticket=w.document.title.startsWith('Ticket factura');const doc=new window.jspdf.jsPDF(ticket?{unit:'mm',format:[58,Math.max(100,35+w.document.querySelectorAll('.producto').length*15)]}:{orientation:'landscape'});let y=10;const ancho=doc.internal.pageSize.getWidth()-12;doc.setFontSize(ticket?9:11);
+let cargaLibreriasPdf;
+function cargarScriptInformePdf(url){return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;const timer=setTimeout(()=>{script.remove();reject(Error('Tiempo de espera agotado al cargar PDF'));},12000);script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('No se pudo cargar '+url));};document.head.appendChild(script);});}
+async function asegurarLibreriasPdf(){
+ if(window.jspdf?.jsPDF?.API?.autoTable)return;
+ if(!cargaLibreriasPdf)cargaLibreriasPdf=(async()=>{
+ if(!window.jspdf?.jsPDF){await cargarScriptInformePdf('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');}
+ if(!window.jspdf?.jsPDF?.API?.autoTable){await cargarScriptInformePdf('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');}
+ if(!window.jspdf?.jsPDF?.API?.autoTable)throw Error('Bibliotecas PDF no disponibles');
+ })().finally(()=>{cargaLibreriasPdf=null;});
+ await cargaLibreriasPdf;
+}
+async function generarPdfDesdeVentana(w){
+ try{await asegurarLibreriasPdf();if(w.closed)return;const ticket=w.document.title.startsWith('Ticket factura');const doc=new window.jspdf.jsPDF(ticket?{unit:'mm',format:[58,Math.max(100,35+w.document.querySelectorAll('.producto').length*15)]}:{orientation:'landscape'});let y=10;const ancho=doc.internal.pageSize.getWidth()-12;doc.setFontSize(ticket?9:11);
  const escribir=t=>{for(const l of doc.splitTextToSize(t,ancho)){if(y>doc.internal.pageSize.getHeight()-10){doc.addPage();y=10;}doc.text(l,6,y);y+=5;}};
- function recorrer(el){if(el.tagName==='BUTTON'||el.tagName==='SCRIPT'||el.tagName==='STYLE')return;if(el.tagName==='TABLE'){doc.autoTable({html:el,startY:y,margin:6,styles:{fontSize:8,overflow:'linebreak'}});y=doc.lastAutoTable.finalY+6;return;}if(!el.querySelector('table')&& ![...el.children].some(x=>['DIV','SECTION','H1','H2','H3','P','FOOTER'].includes(x.tagName))){const t=el.innerText.trim();if(t)escribir(t);return;}for(const x of el.children)recorrer(x);}
+ function recorrer(el){if(el.tagName==='BUTTON'||el.tagName==='SCRIPT'||el.tagName==='STYLE')return;if(el.tagName==='TABLE'){doc.autoTable({html:el,startY:y,margin:6,styles:{fontSize:8,overflow:'linebreak'},...(el.hasAttribute('data-stock-total')?{columnStyles:{0:{cellWidth:ancho*0.15},1:{cellWidth:ancho*0.08,halign:'right'},2:{cellWidth:ancho*0.52},3:{cellWidth:ancho*0.25}}}: {})});y=doc.lastAutoTable.finalY+6;return;}if(!el.querySelector('table')&& ![...el.children].some(x=>['DIV','SECTION','H1','H2','H3','P','FOOTER'].includes(x.tagName))){const t=el.innerText.trim();if(t)escribir(t);return;}for(const x of el.children)recorrer(x);}
  recorrer(w.document.body);const url=doc.output('bloburl');w.location.href=url;
- }catch(e){w.document.body.insertAdjacentText('afterbegin','No se pudo generar PDF: '+e.message+' ');}
+ }catch(e){if(!w.closed)w.document.body.insertAdjacentText('afterbegin','No se pudo generar PDF: '+e.message+' ');}
 }
 let loteVentas=null,ocupadoVentas=false;
 function abrirVentas(){if(!puedeOperarCarro())return;mostrarPantalla('pantallaVentas');const s=document.getElementById('depVentas');s.replaceChildren(...depositosExternos.map(d=>new Option(d.nombre,d.id)));}
